@@ -1,0 +1,419 @@
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+-- 1. ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Name = "NeXusGui"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.IgnoreGuiInset = true
+gui.Parent = playerGui
+
+-- 2. Main Frame
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 500, 0, 450)
+mainFrame.Position = UDim2.new(0.5, -250, 0.5, -225)
+mainFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = gui
+
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(25, 25, 25)),
+    ColorSequenceKeypoint.new(0.69, Color3.fromRGB(103, 103, 103)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(103, 103, 103))
+})
+gradient.Parent = mainFrame
+
+local drag = Instance.new("UIDragDetector")
+drag.Parent = mainFrame
+
+-- 3. Tab bar
+local tabBar = Instance.new("Frame")
+tabBar.Size = UDim2.new(1, 0, 0, 28)
+tabBar.Position = UDim2.new(0, 0, 0, 0)
+tabBar.BackgroundTransparency = 1
+tabBar.BorderSizePixel = 0
+tabBar.Parent = mainFrame
+
+local function createTabBtn(name, text, pos, size, callback)
+    local btn = Instance.new("TextButton")
+    btn.Name = name
+    btn.Text = text
+    btn.Size = size
+    btn.Position = pos
+    btn.BackgroundTransparency = 1
+    btn.TextColor3 = Color3.fromRGB(254, 251, 255)
+    btn.TextSize = 14
+    btn.FontFace = Font.new("rbxasset://fonts/families/Zekton.json")
+    btn.Parent = tabBar
+    local s = Instance.new("UIStroke")
+    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    s.Color = Color3.fromRGB(6, 6, 6)
+    s.Parent = btn
+    btn.MouseButton1Click:Connect(callback)
+    return btn
+end
+
+local tabContainer = Instance.new("Frame")
+tabContainer.Size = UDim2.new(1, 0, 1, -28)
+tabContainer.Position = UDim2.new(0, 0, 0, 28)
+tabContainer.BackgroundTransparency = 1
+tabContainer.BorderSizePixel = 0
+tabContainer.Parent = mainFrame
+
+local executorFrame = Instance.new("Frame")
+executorFrame.Size = UDim2.new(1, 0, 1, 0)
+executorFrame.BackgroundTransparency = 1
+executorFrame.BorderSizePixel = 0
+executorFrame.Visible = true
+executorFrame.Parent = tabContainer
+
+local localPlayerFrame = Instance.new("Frame")
+localPlayerFrame.Size = UDim2.new(1, 0, 1, 0)
+localPlayerFrame.BackgroundTransparency = 1
+localPlayerFrame.BorderSizePixel = 0
+localPlayerFrame.Visible = false
+localPlayerFrame.Parent = tabContainer
+
+-- FIXED TAB POSITIONS
+local tabExecutor = createTabBtn("TabExecutor", "Executor", UDim2.new(0, 0, 0, 0), UDim2.new(0, 100, 1, 0), function()
+    executorFrame.Visible = true
+    localPlayerFrame.Visible = false
+end)
+local tabLocalPlayer = createTabBtn("TabLocalPlayer", "Local Player", UDim2.new(0, 100, 0, 0), UDim2.new(0, 110, 1, 0), function()
+    executorFrame.Visible = false
+    localPlayerFrame.Visible = true
+end)
+
+-- EXECUTOR TAB
+local title = Instance.new("TextLabel")
+title.Text = "NeXus Executor"
+title.Size = UDim2.new(0, 200, 0, 20)
+title.Position = UDim2.new(0, 10, 0, 5)
+title.BackgroundTransparency = 1
+title.TextColor3 = Color3.fromRGB(232, 232, 232)
+title.TextSize = 12
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.FontFace = Font.new("rbxasset://fonts/families/Guru.json")
+title.Parent = executorFrame
+
+local codeScroll = Instance.new("ScrollingFrame")
+codeScroll.Size = UDim2.new(0, 440, 0, 120)
+codeScroll.Position = UDim2.new(0, 20, 0, 30)
+codeScroll.BackgroundTransparency = 1
+codeScroll.BorderSizePixel = 0
+codeScroll.ScrollBarThickness = 6
+codeScroll.CanvasSize = UDim2.new(0, 0, 0, 120)
+codeScroll.Parent = executorFrame
+
+local codeContent = Instance.new("Frame")
+codeContent.Size = UDim2.new(1, 0, 0, 120)
+codeContent.BackgroundTransparency = 1
+codeContent.BorderSizePixel = 0
+codeContent.Parent = codeScroll
+
+local lineNumbers = Instance.new("TextLabel")
+lineNumbers.Size = UDim2.new(0, 30, 0, 120) -- Will be updated dynamically
+lineNumbers.BackgroundTransparency = 1
+lineNumbers.TextColor3 = Color3.fromRGB(150, 150, 150)
+lineNumbers.TextSize = 10
+lineNumbers.FontFace = Font.new("rbxasset://fonts/families/Inconsolata.json")
+lineNumbers.TextXAlignment = Enum.TextXAlignment.Right
+lineNumbers.TextYAlignment = Enum.TextYAlignment.Top
+lineNumbers.Text = "1"
+lineNumbers.Parent = codeContent
+
+local codeBox = Instance.new("TextBox")
+codeBox.Name = "CodeBox"
+codeBox.PlaceholderText = "-- Enter script here..."
+codeBox.Text = "-- Enter the script here!"
+codeBox.Size = UDim2.new(1, -35, 0, 120) -- Will be updated dynamically
+codeBox.Position = UDim2.new(0, 35, 0, 0)
+codeBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+codeBox.BackgroundTransparency = 0.7
+codeBox.MultiLine = true
+codeBox.ClearTextOnFocus = false
+codeBox.TextColor3 = Color3.fromRGB(31, 31, 31)
+codeBox.TextSize = 10
+codeBox.TextXAlignment = Enum.TextXAlignment.Left
+codeBox.TextYAlignment = Enum.TextYAlignment.Top
+codeBox.ClipsDescendants = true
+codeBox.FontFace = Font.new("rbxasset://fonts/families/Inconsolata.json")
+codeBox.Parent = codeContent
+
+local function updateCodeCanvas()
+    local text = codeBox.Text
+    local _, lineCount = text:gsub("\n", "\n")
+    lineCount = lineCount + 1
+    
+    -- Handle case where user is on a new empty line
+    if string.sub(text, -1) == "\n" then
+        lineCount = lineCount + 1
+    end
+
+    local lineHeight = 15 -- Matches Inconsolata at size 10 nicely
+    local neededHeight = math.max(120, lineCount * lineHeight)
+    
+    -- Sync all heights so background and clicking works everywhere
+    codeContent.Size = UDim2.new(1, 0, 0, neededHeight)
+    codeBox.Size = UDim2.new(1, -35, 0, neededHeight)
+    lineNumbers.Size = UDim2.new(0, 30, 0, neededHeight)
+    codeScroll.CanvasSize = UDim2.new(0, 0, 0, neededHeight + 10)
+    
+    local numText = ""
+    for i = 1, lineCount do
+        numText = numText .. i .. "\n"
+    end
+    lineNumbers.Text = numText
+end
+
+codeBox:GetPropertyChangedSignal("Text"):Connect(updateCodeCanvas)
+updateCodeCanvas()
+
+local codeStroke = Instance.new("UIStroke")
+codeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+codeStroke.Thickness = 1
+codeStroke.Transparency = 0.5
+codeStroke.Parent = codeBox
+
+-- *** OUTPUT ***
+local outputLabel = Instance.new("TextLabel")
+outputLabel.Name = "Output"
+outputLabel.Size = UDim2.new(0, 440, 0, 138)
+outputLabel.Position = UDim2.new(0, 20, 0, 190)
+outputLabel.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+outputLabel.BackgroundTransparency = 0.3
+outputLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+outputLabel.TextSize = 9
+outputLabel.FontFace = Font.new("rbxasset://fonts/families/Inconsolata.json")
+outputLabel.TextXAlignment = Enum.TextXAlignment.Left
+outputLabel.TextYAlignment = Enum.TextYAlignment.Top
+outputLabel.TextWrapped = true
+outputLabel.RichText = true
+outputLabel.Text = ""
+outputLabel.Parent = executorFrame
+
+local outputStroke = Instance.new("UIStroke")
+outputStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+outputStroke.Thickness = 1
+outputStroke.Transparency = 0.5
+outputStroke.Color = Color3.fromRGB(80, 80, 80)
+outputStroke.Parent = outputLabel
+
+local function appendOutput(text)
+    local formatted = text
+    if string.find(text, "^Error:") then
+        formatted = '<font color="rgb(255,100,100)">' .. text .. '</font>'
+    end
+    outputLabel.Text = outputLabel.Text .. formatted .. "\n"
+end
+
+local copyBtn = Instance.new("TextButton")
+copyBtn.Name = "CopyErrors"
+copyBtn.Text = "COPY ERRORS"
+copyBtn.Size = UDim2.new(0, 90, 0, 25)
+copyBtn.Position = UDim2.new(0, 370, 0, 330)
+copyBtn.BackgroundTransparency = 1
+copyBtn.TextColor3 = Color3.fromRGB(254, 251, 255)
+copyBtn.TextSize = 12
+copyBtn.FontFace = Font.new("rbxasset://fonts/families/Zekton.json")
+copyBtn.Parent = executorFrame
+local copyStroke = Instance.new("UIStroke")
+copyStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+copyStroke.Color = Color3.fromRGB(6, 6, 6)
+copyStroke.Parent = copyBtn
+copyBtn.MouseButton1Click:Connect(function()
+    if outputLabel.Text ~= "" then
+        setclipboard(outputLabel.Text:gsub("<[^>]+>", "")) -- Strip RichText tags when copying
+    end
+end)
+
+local function createBtn(name, text, pos, size)
+    local btn = Instance.new("TextButton")
+    btn.Name = name
+    btn.Text = text
+    btn.Size = size
+    btn.Position = pos
+    btn.BackgroundTransparency = 1
+    btn.TextColor3 = Color3.fromRGB(254, 251, 255)
+    btn.TextSize = 14
+    btn.FontFace = Font.new("rbxasset://fonts/families/Zekton.json")
+    btn.Parent = executorFrame
+    local s = Instance.new("UIStroke")
+    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    s.Color = Color3.fromRGB(6, 6, 6)
+    s.Parent = btn
+    return btn
+end
+
+local executeBtn = createBtn("Execute", "Execute", UDim2.new(0, 20, 0, 155), UDim2.new(0, 80, 0, 30))
+local clearBtn   = createBtn("Clear",   "Clear",   UDim2.new(0, 110, 0, 155), UDim2.new(0, 80, 0, 30))
+local clientBtn  = createBtn("Client",  "Client",  UDim2.new(0, 200, 0, 155), UDim2.new(0, 70, 0, 30))
+local serverBtn  = createBtn("Server",  "Server",  UDim2.new(0, 280, 0, 155), UDim2.new(0, 70, 0, 30))
+
+local credit = Instance.new("TextLabel")
+credit.Text = "Made By Ron"
+credit.Size = UDim2.new(0, 80, 0, 30)
+credit.Position = UDim2.new(0, 380, 0, 155)
+credit.BackgroundTransparency = 1
+credit.TextColor3 = Color3.fromRGB(200, 200, 200) -- Lightened slightly for visibility
+credit.TextSize = 10
+credit.TextXAlignment = Enum.TextXAlignment.Center
+credit.Parent = executorFrame
+
+clearBtn.MouseButton1Click:Connect(function()
+    codeBox.Text = ""
+    outputLabel.Text = ""
+end)
+
+executeBtn.MouseButton1Click:Connect(function()
+    outputLabel.Text = ""
+    local code = codeBox.Text
+    local env = setmetatable({}, {__index = _G})
+    env.print = function(...)
+        local args = {...}
+        locas = {}
+        for _, v in ipairs(args) do
+            table.insert(strParts, tostring(v))
+        end
+        appendOutput(table.concat(strParts, "\t"))
+    end
+    local f, errLoad = loadstring(code)
+    if not f then
+        appendOutput("Error: " .. errLoad)
+        return
+    end
+    local success, errRun = pcall(function()
+        setfenv(f, env)
+        f()
+    end)
+    if not success then
+        appendOutput("Error: " .. tostring(errRun))
+    end
+end)
+
+-- LOCAL PLAYER TAB
+local scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.Size = UDim2.new(1, 0, 1, 0)
+scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 1000)
+scrollFrame.ScrollBarThickness = 6
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.BorderSizePixel = 0
+scrollFrame.Parent = localPlayerFrame
+
+local settingsList = Instance.new("UIListLayout")
+settingsList.Padding = UDim.new(0, 6)
+settingsList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+settingsList.SortOrder = Enum.SortOrder.LayoutOrder
+settingsList.Parent = scrollFrame
+
+local function createLocalToggle(name, text, callback)
+    local btn = Instance.new("TextButton")
+    btn.Name = name
+    btn.Text = text .. ": OFF"
+    btn.Size = UDim2.new(0, 350, 0, 30)
+    btn.BackgroundTransparency = 1
+    btn.TextColor3 = Color3.fromRGB(254, 251, 255)
+    btn.TextSize = 14
+    btn.FontFace = Font.new("rbxasset://fonts/families/Zekton.json")
+    btn.AutoButtonColor = false
+    local stroke = Instance.new("UIStroke")
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Color = Color3.fromRGB(6, 6, 6)
+    stroke.Parent = btn
+    local enabled = false
+    btn.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        btn.Text = text .. (enabled and ": ON" or ": OFF")
+        callback(enabled)
+    end)
+    return btn
+end
+
+local function createTextBoxSetting(name, placeholder, inputCallback)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 350, 0, 35)
+    frame.BackgroundTransparency = 1
+    frame.BorderSizePixel = 0
+    local label = Instance.new("TextLabel")
+    label.Text = name
+    label.Size = UDim2.new(0, 90, 0, 20)
+    label.Position = UDim2.new(0, 0, 0, 7)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.fromRGB(232, 232, 232)
+    label.TextSize = 12
+    label.FontFace = Font.new("rbxasset://fonts/families/Zekton.json")
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = frame
+    local input = Instance.new("TextBox")
+    input.PlaceholderText = placeholder
+    input.Text = ""
+    input.Size = UDim2.new(0, 140, 0, 22)
+    input.Position = UDim2.new(0, 100, 0, 6)
+    input.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    input.BackgroundTransparency = 0.7
+    input.TextColor3 = Color3.fromRGB(31, 31, 31)
+    input.TextSize = 12
+    input.FontFace = Font.new("rbxasset://fonts/families/Inconsolata.json")
+    input.Parent = frame
+    local stroke = Instance.new("UIStroke")
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Thickness = 1
+    stroke.Transparency = 0.5
+    stroke.Parent = input
+    local setBtn = Instance.new("TextButton")
+    setBtn.Text = "Set"
+    setBtn.Size = UDim2.new(0, 50, 0, 22)
+    setBtn.Position = UDim2.new(0, 250, 0, 6)
+    setBtn.BackgroundTransparency = 1
+    setBtn.TextColor3 = Color3.fromRGB(254, 251, 255)
+    setBtn.TextSize = 14
+    setBtn.FontFace = Font.new("rbxasset://fonts/families/Zekton.json")
+    local s = Instance.new("UIStroke")
+    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    s.Color = Color3.fromRGB(6, 6, 6)
+    s.Parent = setBtn
+    setBtn.Parent = frame
+    setBtn.MouseButton1Click:Connect(function()
+        local val = tonumber(input.Text)
+        if val then inputCallback(val) end
+    end)
+    return frame
+end
+
+local function getChar() return player.Character or player.CharacterAdded:Wait() end
+local function getHumanoid() return getChar():WaitForChild("Humanoid") end
+local function addSetting(settingFrame) settingFrame.Parent = scrollFrame end
+
+-- Features list
+addSetting(createTextBoxSetting("Walk Speed", "16", function(val) pcall(function() getHumanoid().WalkSpeed = val end) end))
+addSetting(createTextBoxSetting("Jump Power", "50", function(val) pcall(function() getHumanoid().JumpPower = val end) end))
+addSetting(createLocalToggle("InfJump", "Inf Jump", function(enabled)
+    local humanoid = getHumanoid()
+    if enabled then
+        local conn = humanoid.JumpRequest:Connect(function() humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end)
+        humanoid:SetAttribute("InfJumpConn", conn)
+    else
+        local conn = humanoid:GetAttribute("InfJumpConn")
+        if conn then conn:Disconnect(); humanoid:SetAttribute("InfJumpConn", nil) end
+    end
+end))
+
+local function updateCanvas()
+    local maxY = 0
+    for _, child in ipairs(scrollFrame:GetChildren()) do
+        if child:IsA("GuiObject") then
+            local bottom = child.AbsolutePosition.Y + child.AbsoluteSize.Y - scrollFrame.AbsolutePosition.Y
+            if bottom > maxY then maxY = bottom end
+        end
+    end
+    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, maxY + 20)
+end
+scrollFrame.ChildAdded:Connect(updateCanvas)
+scrollFrame.ChildRemoved:Connect(updateCanvas)
+updateCanvas()
